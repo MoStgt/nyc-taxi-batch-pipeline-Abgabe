@@ -1,0 +1,104 @@
+// Konzeptionelle Batch-Datenarchitektur - DLMDWWDE02, Aufgabe 1
+// Rendern:  dot -Tpng -Gdpi=150 architektur.dot -o architektur.png
+digraph Architektur {
+  graph [rankdir=LR, fontname="Helvetica", newrank=true, nodesep=0.35, ranksep=0.55,
+         splines=spline, pad=0.3, bgcolor="white", labelloc=b, labeljust=c, fontsize=10,
+         label=<<TABLE BORDER="0" CELLSPACING="14" CELLPADDING="0"><TR>
+<TD VALIGN="TOP"><TABLE BORDER="1" COLOR="#666666" BGCOLOR="#F7F7F7" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" STYLE="ROUNDED">
+<TR><TD ALIGN="LEFT"><B>Datensicherheit, Datenschutz, Data Governance</B></TD></TR>
+<TR><TD ALIGN="LEFT">- Secrets per .env (nicht im Git) bzw. Docker Secrets</TD></TR>
+<TR><TD ALIGN="LEFT">- Datenminimierung, Aggregation mit k-Schwelle (DSGVO)</TD></TR>
+<TR><TD ALIGN="LEFT">- Datenkatalog, Lineage, Qualitätsregeln, Audit-Log (Schema meta)</TD></TR></TABLE></TD>
+<TD VALIGN="TOP"><TABLE BORDER="1" COLOR="#666666" BGCOLOR="#F7F7F7" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" STYLE="ROUNDED">
+<TR><TD ALIGN="LEFT"><B>Zuverlässigkeit, Skalierbarkeit, Wartbarkeit</B></TD></TR>
+<TR><TD ALIGN="LEFT">- unveränderliche Rohdaten: Neuverarbeitung jederzeit möglich</TD></TR>
+<TR><TD ALIGN="LEFT">- Spark-Worker und S3-Volumes horizontal skalierbar</TD></TR>
+<TR><TD ALIGN="LEFT">- ein Service = eine Aufgabe, Konfiguration per ENV</TD></TR></TABLE></TD>
+<TD VALIGN="TOP"><TABLE BORDER="1" COLOR="#666666" BGCOLOR="#F7F7F7" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" STYLE="ROUNDED">
+<TR><TD ALIGN="LEFT"><B>Reproduzierbarkeit (Infrastructure as Code)</B></TD></TR>
+<TR><TD ALIGN="LEFT">- Git/GitHub als Versionskontrolle</TD></TR>
+<TR><TD ALIGN="LEFT">- docker-compose.yml + eigene Dockerfiles</TD></TR>
+<TR><TD ALIGN="LEFT">- gepinnte Image- und Paketversionen</TD></TR></TABLE></TD>
+<TD VALIGN="TOP"><TABLE BORDER="1" COLOR="#666666" CELLBORDER="0" CELLPADDING="3" CELLSPACING="0" STYLE="ROUNDED">
+<TR><TD ALIGN="LEFT" COLSPAN="2"><B>Legende</B></TD></TR>
+<TR><TD ALIGN="LEFT"><FONT COLOR="#333333"><B>───────</B></FONT></TD><TD ALIGN="LEFT">Datenfluss</TD></TR>
+<TR><TD ALIGN="LEFT"><FONT COLOR="#E69F00"><B>– – – – –</B></FONT></TD><TD ALIGN="LEFT">Steuerung durch Airflow</TD></TR>
+<TR><TD ALIGN="LEFT"><FONT COLOR="#C0392B"><B>───────</B></FONT></TD><TD ALIGN="LEFT">abgelehnte Datensätze</TD></TR>
+<TR><TD ALIGN="LEFT"><FONT COLOR="#CC79A7"><B>· · · · · ·</B></FONT></TD><TD ALIGN="LEFT">Job läuft auf Cluster</TD></TR>
+<TR><TD ALIGN="LEFT" COLSPAN="2"><I>(1)-(4): Microservices der Pipeline</I></TD></TR></TABLE></TD>
+</TR></TABLE>>];
+  node  [fontname="Helvetica", fontsize=10.5, shape=box, style="rounded,filled", penwidth=1.2, margin="0.14,0.08"];
+  edge  [fontname="Helvetica", fontsize=9.5, penwidth=1.4, color="#333333", arrowsize=0.8];
+
+  subgraph cluster_all {
+  label=<<B>Batch-Architektur zur Analyse von NYC-Taxi-Fahrtdaten</B><BR/><FONT POINT-SIZE="11">Microservices in Docker-Containern, lokal per Docker Compose bereitgestellt (Infrastructure as Code)</FONT>>;
+  labelloc=t; fontsize=18; style="solid"; color="white"; fontcolor="#111111";
+  // ---------- Externe Quelle ----------
+  subgraph cluster_src {
+    label=<<B>Datenquelle (extern)</B>>; style="rounded,dashed"; color="#888888"; fontsize=12;
+    src [shape=cylinder, fillcolor="#F2F2F2", label=<<B>NYC TLC Trip Record Data</B><BR/>Yellow Taxi, Parquet, monatlich<BR/>ca. 3 Mio. Fahrten pro Monat<BR/>Zeitstempel: Abhol-/Absetzzeit<BR/>+ Taxi Zone Lookup (CSV)>];
+  }
+
+  // ---------- Docker-Compose-Stack ----------
+  subgraph cluster_stack {
+    label=<<B>Docker-Compose-Stack</B>  (isolierte Docker-Netzwerke, Healthchecks, restart-Policies, persistente Volumes)>;
+    style="rounded"; color="#1F4E79"; penwidth=2; fontsize=12; fontcolor="#1F4E79";
+
+    subgraph cluster_orch {
+      label=<<B>Orchestrierung</B>>; style="rounded,filled"; fillcolor="#FFF7E6"; color="#E69F00"; fontsize=11;
+      airflow [fillcolor="#FFE0A3", label=<<B>Apache Airflow</B><BR/>Scheduler, API-Server, DAG-Processor<BR/><I>Monatlich: Ingest + Bereinigung</I><BR/><I>Quartalsweise: Aggregation + Release</I><BR/>Retries, Backfill, Alerting>];
+      airflowdb [shape=cylinder, fillcolor="#FFE0A3", label=<<B>PostgreSQL</B><BR/>Airflow-Metadaten>];
+    }
+
+    subgraph cluster_ing {
+      label=<<B>(1) Ingestion</B>>; style="rounded,filled"; fillcolor="#EAF4FB"; color="#56B4E9"; fontsize=11;
+      ingest [fillcolor="#CFE8F7", label=<<B>Ingestion-Service</B><BR/>Python, FastAPI (eigenes Image)<BR/>Download, SHA-256-Prüfsumme<BR/>Schema-Check, Retry mit Backoff<BR/>idempotent je Monat>];
+    }
+
+    subgraph cluster_lake {
+      label=<<B>(2) Speicherung: Data Lake (S3-API, SeaweedFS)</B>>; style="rounded,filled"; fillcolor="#EEF7EE"; color="#009E73"; fontsize=11;
+      bronze [shape=folder, fillcolor="#D9C3A5", label=<<B>bronze</B> (Rohdaten)<BR/>unveränderlich, Parquet<BR/>year=/month=>];
+      silver [shape=folder, fillcolor="#DADDE0", label=<<B>silver</B> (bereinigt)<BR/>typisiert, dedupliziert<BR/>validiert, Parquet>];
+      gold   [shape=folder, fillcolor="#F3E3A0", label=<<B>gold</B> (aggregiert)<BR/>ML-Features, versioniert<BR/>je Quartal (Snapshot)>];
+      quar   [shape=folder, fillcolor="#F6D0CC", label=<<B>quarantine</B><BR/>abgelehnte Datensätze<BR/>mit Fehlergrund>];
+    }
+
+    subgraph cluster_proc {
+      label=<<B>(3) Vorverarbeitung und Aggregation: Apache Spark</B>>; style="rounded,filled"; fillcolor="#F6EEF6"; color="#CC79A7"; fontsize=11;
+      cluster [fillcolor="#E9D3E5", label=<<B>Spark Standalone Cluster</B><BR/>1 Master + N Worker<BR/>horizontal skalierbar<BR/>(--scale spark-worker=N)>];
+      job1 [fillcolor="#F2E2EF", label=<<B>Job 1: bronze nach silver</B><BR/>Typisierung, Plausibilitätsregeln<BR/>Deduplizierung, Zonen-Join>];
+      job2 [fillcolor="#F2E2EF", label=<<B>Job 2: silver nach gold</B><BR/>Aggregation je Zone und Stunde<BR/>Feature Engineering, k-Schwelle>];
+    }
+
+    subgraph cluster_serv {
+      label=<<B>(4) Bereitstellung</B>>; style="rounded,filled"; fillcolor="#FDEEE6"; color="#D55E00"; fontsize=11;
+      serving [shape=cylinder, fillcolor="#F8D2BD", label=<<B>PostgreSQL (Serving)</B><BR/>Schema <I>features</I>: Feature-Tabellen<BR/>Schema <I>meta</I>: Katalog, Lineage,<BR/>Qualitätsmetriken, Run-Log<BR/>Rolle ml_reader: nur Lesen>];
+    }
+  }
+
+  // ---------- Konsument ----------
+  ml [shape=box, style="rounded,dashed", color="#555555", fillcolor="white", label=<<B>ML-Applikation</B><BR/>Training 1x pro Quartal<BR/>(nicht Teil des Projekts)>];
+
+  }
+
+  // ---------- Datenfluss ----------
+  src    -> ingest [label="HTTPS"];
+  ingest -> bronze [label="S3 PUT"];
+  bronze -> job1;
+  job1   -> silver;
+  job1   -> quar   [color="#C0392B", fontcolor="#C0392B"];
+  silver -> job2;
+  job2   -> gold;
+  gold   -> serving [label="JDBC"];
+  serving -> ml   [label="SQL (read-only)"];
+  gold   -> ml    [label="Parquet (read-only)", style=solid, color="#777777", fontcolor="#777777"];
+  cluster -> job1 [dir=none, style=dotted, color="#CC79A7"];
+  cluster -> job2 [dir=none, style=dotted, color="#CC79A7"];
+
+  // ---------- Steuerung ----------
+  airflow -> airflowdb [dir=both, arrowsize=0.6, color="#E69F00"];
+  airflow -> ingest  [style=dashed, color="#E69F00", fontcolor="#B07800", label="HTTP POST /ingest"];
+  airflow -> cluster [style=dashed, color="#E69F00", fontcolor="#B07800", label="spark-submit"];
+
+  { rank=same; airflow; ingest; }
+}

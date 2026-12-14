@@ -9,19 +9,21 @@ Alle Komponenten laufen lokal mit Docker Compose. Ein Monat wird mit einem einzi
 
 ## Architektur
 
-```
-                 ┌──────────────────────── Airflow (Orchestrierung) ─────────────────────────┐
-                 │ DAG taxi_pipeline(jahr, monat)                                            │
-                 │ ingest ─► clean_trips ─► build_features ─► load_postgres ─► pruefe_abstimmung
-                 └───┬────────────┬───────────────┬─────────────────┬──────────────┬────────┘
-                     │ python     │ spark-submit  │ spark-submit    │ spark-submit │ spark-submit
-                     ▼            ▼               ▼                 ▼              ▼
-NYC TLC (HTTPS) ─► bronze ──► silver ───────► gold ─────────► PostgreSQL     Abstimmung
-                     │   └──► quarantine                       features.        über alle
-                     │                                         zone_hour        Stufen
-                     └──── SeaweedFS (S3-kompatibler Data Lake) ────┘
-                           Verarbeitung: Spark-Cluster (Master + Worker)
-```
+![Umgesetzte Architektur](docs/architektur.png)
+
+Quelle der Grafik: [`docs/architektur.dot`](docs/architektur.dot)
+(neu erzeugen mit `dot -Tpng -Gdpi=150 docs/architektur.dot -o docs/architektur.png`).
+
+<details>
+<summary>Konzept aus Phase 1 (zum Vergleich)</summary>
+
+![Konzept aus Phase 1](docs/architektur_konzept.png)
+
+Die Umsetzung weicht in einigen Punkten vom Konzept ab. Nicht umgesetzt sind u. a. der Ingestion-Service als
+FastAPI-Dienst (stattdessen ein Python-Skript als Airflow-Task), SHA-256-Prüfsummen, der Zonen-Join, die
+k-Schwelle, das Schema `meta` mit Rolle `ml_reader` sowie PostgreSQL für die Airflow-Metadaten (stattdessen SQLite
+in `airflow standalone`). gold wird je Monat statt je Quartal geschrieben.
+</details>
 
 | Service | Aufgabe | UI / Port (nur `127.0.0.1`) |
 |---|---|---|
@@ -150,6 +152,8 @@ manual/
 ├── README.md
 ├── abgabe/                         Abgabe Phase 2: Erläuterung zur Umsetzung
 ├── docs/
+│   ├── architektur.png / .dot      Architekturgrafik der Umsetzung (Graphviz-Quelle)
+│   ├── architektur_konzept.png / .dot  Konzeptgrafik aus Phase 1
 │   ├── ZUSAMMENFASSUNG.md          Architektur und alle Entscheidungen mit Begründung
 │   └── zusammenfassung.ipynb       dieselbe Zusammenfassung als Notebook
 ├── analyse/
