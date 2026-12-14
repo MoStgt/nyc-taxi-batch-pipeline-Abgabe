@@ -93,7 +93,7 @@ weitere Monate können direkt nacheinander angestoßen werden und warten dann.
 ```bash
 docker compose exec airflow airflow dags list-runs taxi_pipeline
 ```
-Erwartet: `success`. In der Grid-Ansicht der UI sind alle fünf Tasks grün.
+Erwartet: `success`. In der Grid-Ansicht der UI (http://localhost:8080/dags/taxi_pipeline) sind alle fünf Tasks grün.
 
 **Abstimmung**: Der letzte Task `pruefe_abstimmung` vergleicht die Zahlen aller Stufen und schlägt fehl,
 sobald eine Prüfung nicht stimmt. Sein Log (UI → Lauf → `pruefe_abstimmung` → Logs) zeigt z. B. für Januar 2024:
