@@ -124,7 +124,7 @@ Spark-Zustand (App-Liste, Temp-Dateien) wird bewusst nicht gesichert – er ents
 **E5 – Healthchecks + `depends_on: condition: service_healthy`**
 „Container läuft“ heißt nicht „Dienst ist bereit“. Die Ingestion wartet, bis SeaweedFS wirklich S3-Anfragen beantwortet
 (`wget` auf `127.0.0.1:8333`, nicht `localhost`, weil das auf IPv6 `::1` auflöst). Postgres prüft mit `pg_isready`.
-Airflow startet erst, wenn Postgres gesund ist und der Container `ingestion` die Buckets angelegt hat (`service_completed_successfully`); zusammen mit `DAGS_ARE_PAUSED_AT_CREATION=false` genügt so ein einziges `docker compose up -d --build`, um die Pipeline startbereit zu machen.
+Airflow startet erst, wenn Postgres gesund ist und der Container `ingestion` die Buckets angelegt hat (`service_completed_successfully`); zusammen mit `DAGS_ARE_PAUSED_AT_CREATION=false` genügt so ein einziges `docker compose up -d --build --wait`, um die Pipeline startbereit zu machen. Der Healthcheck von Airflow (API-Endpunkt `/api/v2/monitor/health` und geladener DAG `taxi_pipeline`) sorgt dafür, dass `--wait` erst zurückkehrt, wenn ein Lauf sofort angestoßen werden kann.
 
 **E6 – Konfiguration über Umgebungsvariablen (12-Factor)**
 Endpoint, Zugangsdaten und Pfade kommen aus der Umgebung; derselbe Code läuft auf dem Mac und im Container.

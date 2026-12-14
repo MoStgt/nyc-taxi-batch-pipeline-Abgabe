@@ -69,15 +69,13 @@ Alle Befehle im Ordner `manual/` ausführen.
 
 **1. Alles bauen und starten**
 ```bash
-docker compose up -d --build
+docker compose up -d --build --wait
 ```
 Der erste Build dauert einige Minuten. Compose startet die Dienste in der richtigen Reihenfolge:
 SeaweedFS und Postgres bis zum bestandenen Healthcheck, danach legt der Container `ingestion` die vier Buckets an
 (wiederholbar, bestehende Buckets werden erkannt) und beendet sich; erst dann startet Airflow.
-Der DAG `taxi_pipeline` ist ab dem ersten Start eingeschaltet. Ca. 30–60 s nach dem Start ist er bereit:
-```bash
-docker compose exec airflow airflow dags list          # erscheint taxi_pipeline mit is_paused = False?
-```
+Der DAG `taxi_pipeline` ist ab dem ersten Start eingeschaltet. Durch `--wait` kehrt der Befehl erst zurück, wenn
+Airflow bereit ist und den DAG geladen hat (Healthcheck); danach kann sofort ein Monat verarbeitet werden.
 
 **2. Einen Monat verarbeiten**
 ```bash
