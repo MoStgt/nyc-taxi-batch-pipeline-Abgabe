@@ -1,0 +1,23 @@
+# Lokale Python-Umgebung
+.venv/
+
+# Heruntergeladene TLC-Dateien (groß, jederzeit neu ladbar)
+data/
+
+# Python-Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Abgabe-Dateien mit persönlichen Angaben (Name, Matrikelnummer im Dateinamen)
+abgabe/*_DLMDWWDE02_*
+
+# .env ist bewusst versioniert (lokale Demo-Zugangsdaten, siehe README → Konfiguration)
+
+# Betriebssystem / Editor
+.DS_Store
+.vscode/
+.idea/
